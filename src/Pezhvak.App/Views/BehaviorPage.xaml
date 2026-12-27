@@ -1,0 +1,32 @@
+<UserControl x:Class="Pezhvak.App.Views.BehaviorPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Text="رفتار" Style="{StaticResource PageTitle}"/>
+        <TextBlock Text="رویدادهای شروع، بستن پنجره و تأخیر تشخیص را تنظیم کنید. همهٔ تغییرات خودکار ذخیره می‌شوند."
+                   Style="{StaticResource MutedText}" Margin="0,6,0,0"/>
+
+        <Border Style="{StaticResource CardBorder}" Margin="0,14,0,0">
+            <StackPanel>
+                <CheckBox x:Name="StartLoginCheck" Content="اجرا در ورود به ویندوز" Style="{StaticResource ToggleCheck}"/>
+                <TextBlock x:Name="LoginStatus" Text="—" Style="{StaticResource SmallMutedText}" Margin="38,0,0,0"/>
+
+                <CheckBox x:Name="StartTrayCheck" Content="شروع در System Tray (پنجرهٔ اصلی باز نشود)" Style="{StaticResource ToggleCheck}"/>
+                <CheckBox x:Name="CloseToTrayCheck" Content="بستن پنجرهٔ اصلی به System Tray (باقی ماندن در سینی)" Style="{StaticResource ToggleCheck}"/>
+
+                <TextBlock Text="تأخیر تشخیص: ۳۰ میلی‌ثانیه (پیش‌فرض). برنامه در هر دور شناسهٔ پنجره و thread و HKL را با بررسی پایداری focus می‌خواند؛ تغییر موقت پنجره رد می‌شود و هیچ خوانایی از دیسک یا پردازش صوتی در این حلقه انجام نمی‌شود."
+                           Style="{StaticResource SmallMutedText}" Margin="0,16,0,0"/>
+                <TextBlock Text="صداهای فعال هم‌زمان مخلوط می‌شوند و صدا پیشین متوقف نمی‌شود. برای تشخیص تایپ از Keyboard Hook سراسری استفاده می‌شود، اما فقط کلیدهای تایپ/نوشتن (حروف، اعداد و علائم) شمرده می‌شوند؛ Space، Enter، modifiers، Arrowها و کلیدهای ناوبری صدا نمی‌گیرند."
+                           Style="{StaticResource SmallMutedText}" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource CardBorder}" Margin="0,14,0,0">
+            <StackPanel>
+                <TextBlock Text="حریم خصوصی و پرتکرار" Style="{StaticResource SectionTitle}"/>
+                <TextBlock Text="پژواک متن تایپ‌شده، عنوان پنجره یا محتوای برنامه‌های دیگر را نمی‌خواند و هیچ اطلاعاتی ارسال نمی‌کند. برای تشخیص تایپ فقط کد کلید و وضعیت چیدمان خوانده می‌شود. صدای تکراری برای زبان/پروفایل ثابت پخش نمی‌شود."
+                           Style="{StaticResource MutedText}" Margin="0,6,0,0"/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

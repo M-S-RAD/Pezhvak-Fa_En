@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Pezhvak.App</RootNamespace>
+    <AssemblyName>Pezhvak</AssemblyName>
+    <ApplicationIcon>Assets\pezhvak.ico</ApplicationIcon>
+    <Version>1.2.4</Version>
+    <Company>Pezhvak</Company>
+    <ProductName>پژواک</ProductName>
+    <AssemblyTitle>Pezhvak</AssemblyTitle>
+    <PublishSingleFile>false</PublishSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Pezhvak.Core\Pezhvak.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\pezhvak.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" ExcludeFromSingleFile="true" TargetPath="Assets\pezhvak.ico" />
+    <Content Include="Assets\pezhvak.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" TargetPath="Assets\pezhvak.png" />
+    <Resource Include="Assets\pezhvak.png" />
+    <None Include="..\..\FA.wav" Link="FA.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\EN.wav" Link="EN.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Default3.wav" Link="Default3.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Default4.wav" Link="Default4.wav" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

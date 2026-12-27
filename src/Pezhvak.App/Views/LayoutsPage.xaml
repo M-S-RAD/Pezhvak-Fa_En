@@ -1,0 +1,18 @@
+﻿<UserControl x:Class="Pezhvak.App.Views.LayoutsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Text="چیدمان‌های صفحه‌کلید" Style="{StaticResource PageTitle}"/>
+        <TextBlock Text="چیدمان‌های نصب‌شدهٔ ویندوز را کشف می‌کنیم. هر زبان/پروفایل می‌تواند چند چیدمان داشته باشد؛ برای هر چیدمان مشخص کنید به کدام زبان/پروفایل بپیوندد. شناسایی بر اساس HKL واقعی است، نه نام کلید میان‌بر."
+                   Style="{StaticResource MutedText}" Margin="0,6,0,0"/>
+
+        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+            <Button Content="به‌روزرسانی فهرست" Style="{StaticResource SecondaryButton}" Click="OnRefreshClick"/>
+            <Button Content="بازنشانی چیدمان‌ها" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="OnResetClick"/>
+        </StackPanel>
+
+        <TextBlock x:Name="StatusText" Text="—" Style="{StaticResource SmallMutedText}" Margin="0,10,0,0"/>
+
+        <StackPanel x:Name="Rows" Margin="0,10,0,0"/>
+    </StackPanel>
+</UserControl>

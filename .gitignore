@@ -1,0 +1,13 @@
+﻿bin/
+obj/
+publish-new/
+release/publish/
+release/publish-new/
+release/Pezhvak-Setup-x64.exe
+release/Pezhvak-Setup-x64-SingleFile.exe
+*.user
+.vs/
+.idea/
+.vscode/
+*.log
+Logs/
