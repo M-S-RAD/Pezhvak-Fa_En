@@ -1,4 +1,8 @@
-﻿<div dir="rtl" lang="fa">
+﻿<p align="center">
+  <img src="assets/car-desk-story.gif" alt="نمایش اصلاح متن با میان‌بر Ctrl+Space در پژواک">
+</p>
+
+<div dir="rtl" lang="fa">
 
 تایپ میکنی :<br>
 "سلام و درود"<br>
