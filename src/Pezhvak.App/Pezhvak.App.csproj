@@ -26,19 +26,19 @@
     <Content Include="Assets\pezhvak.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" ExcludeFromSingleFile="true" TargetPath="Assets\pezhvak.ico" />
     <Content Include="Assets\pezhvak.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" TargetPath="Assets\pezhvak.png" />
     <Resource Include="Assets\pezhvak.png" />
-    <None Include="..\..\FA.wav" Link="FA.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\EN.wav" Link="EN.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Default3.wav" Link="Default3.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Default4.wav" Link="Default4.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Correct.wav" Link="Correct.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Copy.wav" Link="Copy.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Paste.wav" Link="Paste.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Drop.wav" Link="Drop.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Crystal.wav" Link="Crystal.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Breeze.wav" Link="Breeze.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Orbit.wav" Link="Orbit.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Wood.wav" Link="Wood.wav" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\Spark.wav" Link="Spark.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\FA.wav" Link="FA.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\EN.wav" Link="EN.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Default3.wav" Link="Default3.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Default4.wav" Link="Default4.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Correct.wav" Link="Correct.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Copy.wav" Link="Copy.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Paste.wav" Link="Paste.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Drop.wav" Link="Drop.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Crystal.wav" Link="Crystal.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Breeze.wav" Link="Breeze.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Orbit.wav" Link="Orbit.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Wood.wav" Link="Wood.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\sounds\Spark.wav" Link="Spark.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
