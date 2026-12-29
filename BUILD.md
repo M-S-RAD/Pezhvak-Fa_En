@@ -4,7 +4,7 @@
 
 - Windows x64
 - .NET SDK 10 (پروژه‌ها `net10.0-windows`)
-- Inno Setup 7 برای ساخت نصب‌کننده (اختیاری برای ساخت سورس)
+- Inno Setup 6 برای ساخت نصب‌کننده (اختیاری برای ساخت سورس)
 - برای restore/build: اینترنت یا نسخهٔ بستهٔ NuGet
 
 ## Build
@@ -27,14 +27,14 @@ dotnet run --project tools/Pezhvak.SelfTest/Pezhvak.SelfTest.csproj -c Release
 dotnet publish src/Pezhvak.App/Pezhvak.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o release/publish
 ```
 
-این مسیر اجراکننده و runtime را جدا منتشر می‌کند. نسخهٔ single-file در این بسته پیش‌فرض/توصیه‌شده نیست؛ اگر نیاز شد، از اسکریپت `tools/installer/install-single-file.iss`/تنظیمات پروژه استفاده کنید و asset را جداگانه بسازید.
+برای انتشار، پوشهٔ خروجی را از نو بسازید و تمام فایل‌های آن را کنار هم نگه دارید. نصب‌کننده از همین پوشه ساخته می‌شود.
 
 ## نصب‌کننده
 
-Inno Setup 7 را نصب کنید. مسیر معمول:
+Inno Setup 6 را نصب کنید. مسیر معمول:
 
 ```powershell
-& "${env:LOCALAPPDATA}\Programs\Inno Setup 7\ISCC.exe" "tools/installer/install.iss"
+& "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe" "tools/installer/install.iss"
 ```
 
 نصب‌کنندهٔ خروجی در `release/Pezhvak-Setup-x64.exe` ساخته می‌شود. این فایل نهایی را در GitHub Releases به‌عنوان asset بارگذاری کنید (نه در Git؛ باینری ۵۴ مگابایتی و build outputs را در مخزن سورس نهایی نکنید).
@@ -47,4 +47,8 @@ Inno Setup 7 را نصب کنید. مسیر معمول:
 
 ## نسخه
 
-نسخه در `src/Pezhvak.App/Pezhvak.App.csproj` و `tools/installer/install.iss` یکسان باشد. برای 1.2.4 هر دو 1.2.4 هستند.
+نسخه در `src/Pezhvak.App/Pezhvak.App.csproj` و `tools/installer/install.iss` یکسان باشد. برای 2.0.1 هر دو 2.0.1 هستند.
+قبل از بسته‌بندی وجود هر ۱۳ فایل WAV از جمله `Copy.wav` و `Paste.wav` را در خروجی بررسی کنید.
+تم‌ها و نمایش متحرک جزو منابع WPF هستند؛ به دانلود فونت، ویدئو یا کتابخانهٔ نمایش خارجی نیاز نیست. شمارهٔ کنار منو از نسخهٔ اسمبلی گرفته می‌شود.
+
+برای بررسی نصب تازه، از حساب آزمایشی بدون `settings.json` استفاده کنید. پیش از اولین اجرای برنامه، مقصد `Pezhvak.lnk` را در `shell:startup` بررسی کنید. سپس اجرای خودکار را در «رفتار» خاموش کنید و پس از ارتقا مطمئن شوید میان‌بر دوباره ساخته نشده است. مقدار SHA-256 فایل نصب نهایی را در `SHA256SUMS.txt` به‌روز کنید.

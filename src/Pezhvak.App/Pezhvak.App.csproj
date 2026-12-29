@@ -11,7 +11,7 @@
     <RootNamespace>Pezhvak.App</RootNamespace>
     <AssemblyName>Pezhvak</AssemblyName>
     <ApplicationIcon>Assets\pezhvak.ico</ApplicationIcon>
-    <Version>1.2.4</Version>
+    <Version>2.0.1</Version>
     <Company>Pezhvak</Company>
     <ProductName>پژواک</ProductName>
     <AssemblyTitle>Pezhvak</AssemblyTitle>
@@ -30,6 +30,15 @@
     <None Include="..\..\EN.wav" Link="EN.wav" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Default3.wav" Link="Default3.wav" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Default4.wav" Link="Default4.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Correct.wav" Link="Correct.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Copy.wav" Link="Copy.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Paste.wav" Link="Paste.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Drop.wav" Link="Drop.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Crystal.wav" Link="Crystal.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Breeze.wav" Link="Breeze.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Orbit.wav" Link="Orbit.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Wood.wav" Link="Wood.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Spark.wav" Link="Spark.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

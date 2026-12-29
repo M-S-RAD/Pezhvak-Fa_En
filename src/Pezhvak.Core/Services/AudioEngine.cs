@@ -143,6 +143,14 @@ public sealed class AudioEngine : IDisposable
     public bool PlayProfilePreview(LanguageProfile profile)
         => PlayProfile(profile, null, null, true);
 
+    private static void IgnoreCueLog(string _) { }
+
+    public bool PlayShortcut(LanguageProfile profile)
+        => PlayProfile(profile, "shortcut", null, false);
+
+    public bool PlayCorrection(LanguageProfile profile)
+        => PlayProfile(profile, "correction", null, true);
+
     public void SetVolume(int percent)
     {
         lock (_gate)
@@ -174,8 +182,9 @@ public sealed class AudioEngine : IDisposable
 
                 // Register before the output can read; the source stays alive until
                 // its own end even when a different profile starts immediately.
-                _mixer.AddSound(profile.DefaultSoundId ?? SoundId.English, sound, EnqueueLog, reason, detectedAt);
+                _mixer.AddSound(profile.DefaultSoundId ?? SoundId.English, sound, reason == "shortcut" ? IgnoreCueLog : EnqueueLog, reason, detectedAt);
                 EnsureOutputPlaying(_mixer);
+                if (reason == "shortcut") return true;
 
                 _log?.Invoke(
                     $"درخواست پخش {profile.DisplayName} ({reason ?? "audio"}) در {DateTime.Now:HH:mm:ss.fff}" +

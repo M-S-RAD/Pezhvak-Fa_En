@@ -32,6 +32,7 @@ public partial class SoundsPage : UserControl
     private void RebuildCards()
     {
         Cards.Children.Clear();
+        Cards.Children.Add(new SoundEditor(_host, _host.Settings.CorrectionSound));
         foreach (var profile in _host.Settings.LanguageProfiles)
             Cards.Children.Add(new SoundEditor(_host, profile));
     }

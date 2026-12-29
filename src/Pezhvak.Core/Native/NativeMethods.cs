@@ -5,7 +5,7 @@ namespace Pezhvak.Core.Native;
 
 /// <summary>
 /// Minimal Win32 surface used by Pezhvak. Only the keyboard layout of the foreground
-/// window is read; no keyboard hooks and no input content are involved here.
+/// window and hook modifier state are read here, never the input text.
 /// </summary>
 internal static class NativeMethods
 {
@@ -40,6 +40,18 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
+
+    internal static int ShortcutModifiers(int flags) =>
+        ((flags & 0x20) != 0 || GetAsyncKeyState(0x12) < 0 ? 1 : 0) |
+        (GetAsyncKeyState(0x11) < 0 ? 2 : 0) | (GetAsyncKeyState(0x10) < 0 ? 4 : 0) |
+        (GetAsyncKeyState(0x5B) < 0 || GetAsyncKeyState(0x5C) < 0 ? 8 : 0);
+
+    // Only the state of shortcut modifiers; never read text or query letter keys.
+    internal static bool ShortcutHeld() => GetAsyncKeyState(0x11) < 0 || GetAsyncKeyState(0x12) < 0
+        || GetAsyncKeyState(0x5B) < 0 || GetAsyncKeyState(0x5C) < 0;
 
     [DllImport("user32.dll")]
     public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);

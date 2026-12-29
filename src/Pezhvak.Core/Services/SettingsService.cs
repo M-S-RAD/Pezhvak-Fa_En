@@ -48,8 +48,15 @@ public sealed class SettingsService
             // fresh installs still use AppSettings' enabled-by-default initializers.
             using (var document = JsonDocument.Parse(json))
             {
+                // A pre-2.0 file without a login preference is not a new installation.
+                if (!document.RootElement.EnumerateObject().Any(p => string.Equals(p.Name,
+                        nameof(AppSettings.StartOnLogin), StringComparison.OrdinalIgnoreCase)))
+                    loaded.StartOnLogin = false;
                 bool hasTypingSetting = document.RootElement.EnumerateObject().Any(
                     property => string.Equals(property.Name, nameof(AppSettings.TypingDetectionEnabled), StringComparison.OrdinalIgnoreCase));
+                // Upgrade the old factory binding once; retain manually chosen combinations.
+                if (!document.RootElement.TryGetProperty(nameof(AppSettings.ShortcutSounds), out _) &&
+                    loaded.CorrectionShortcut == "Ctrl+Alt+Space") loaded.CorrectionShortcut = AppSettings.DefaultShortcut;
                 if (!hasTypingSetting)
                     loaded.TypingDetectionEnabled = loaded.AudioEnabled;
             }
@@ -74,7 +81,7 @@ public sealed class SettingsService
                 // Best effort only.
             }
 
-            Current = new AppSettings();
+            Current = new AppSettings { StartOnLogin = false };
             LanguageProfileCatalog.Initialize(Current);
             LoadedFromDisk = false;
             return Current;

@@ -20,12 +20,42 @@ public partial class MainWindow : Window, IAppHost
     private readonly Action _exitApp;
 
     private readonly HomeView _home;
+    private readonly ExtrasPage _extras;
         private readonly SoundsPage _soundsPage;
         private readonly BehaviorPage _behaviorPage;
         private readonly LayoutsPage _layoutsPage;
         private readonly TypingDetectionService _typing;
 
-    private readonly DispatcherTimer _toastTimer;
+    private void ChangeTheme(object sender, RoutedEventArgs e)
+    {
+        _settings.Theme = _settings.NextTheme();
+        ApplyTheme();
+        SaveSettings();
+    }
+
+    private void ApplyTheme()
+    {
+        Appearance.Apply(this, _settings.Theme);
+        (ThemeGlyph.Text, ThemeLabel.Text) = _settings.Theme switch
+        {
+            "Light" => ("\uE706", "روشن"),
+            "Dark" => ("\uE708", "تاریک"),
+            _ => ("\uE7F4", "خودکار")
+        };
+        ThemeButton.ToolTip = _settings.Theme switch
+        {
+            "Light" => "تغییر به تم تاریک",
+            "Dark" => "هماهنگی با تم ویندوز",
+            _ => "هماهنگ با ویندوز؛ کلیک برای تم روشن"
+        };
+        System.Windows.Automation.AutomationProperties.SetName(ThemeButton, "تم: " + ThemeLabel.Text);
+    }
+
+    private void SystemChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (!Dispatcher.HasShutdownStarted)
+            Dispatcher.InvokeAsync(() => { if (_settings.Theme == "Auto") ApplyTheme(); });
+    }
 
     private uint _currentHkl;
     private string _currentName = "—";
@@ -55,6 +85,13 @@ public partial class MainWindow : Window, IAppHost
         _exitApp = exitApp;
 
         InitializeComponent();
+        ApplyTheme();
+        SourceInitialized += (_, _) => ApplyTheme();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemChanged;
+        Dispatcher.ShutdownStarted += (_, _) => Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemChanged;
+        IsVisibleChanged += (_, _) => { if (!IsVisible) NoticeHost.Content = null; };
+
+        VersionLabel.Text = $"نسخه {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
 
         // Use the executable/application ICO for the native taskbar/window icon;
         // the XAML PNG remains only a fallback if icon extraction is unavailable.
@@ -71,19 +108,14 @@ public partial class MainWindow : Window, IAppHost
         PageHost.Children.Add(_soundsPage);
         PageHost.Children.Add(_behaviorPage);
         PageHost.Children.Add(_layoutsPage);
+        _extras = new ExtrasPage(this);
+        PageHost.Children.Add(_extras);
 
         ShowPage("home");
 
         _layouts.Changed += OnLayoutChanged;
-        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) };
-        _toastTimer.Tick += (_, _) =>
-        {
-            _toastTimer.Stop();
-            ToastText.Text = string.Empty;
-        };
-
         ShowCurrentLayout();
-            }
+    }
 
     public AppSettings Settings => _settings;
 
@@ -101,10 +133,15 @@ public partial class MainWindow : Window, IAppHost
 
     public void ShowToast(string message, bool isError = false)
     {
-        ToastText.Text = message;
-        ToastText.Foreground = (Brush)Application.Current.Resources[isError ? "DangerBrush" : "SuccessBrush"];
-        _toastTimer.Stop();
-        _toastTimer.Start();
+        if (!IsVisible || WindowState == WindowState.Minimized)
+        {
+            Notice.ShowMessage(message, isError);
+            return;
+        }
+        if (NoticeHost.Content is NoticeCard previous) previous.Stop();
+        var card = new NoticeCard(message, isError);
+        NoticeHost.Content = card;
+        card.Play(() => { if (NoticeHost.Content == card) NoticeHost.Content = null; });
     }
 
     public void SetLanguageDetectionEnabled(bool enabled)
@@ -129,7 +166,7 @@ public partial class MainWindow : Window, IAppHost
         // first key can arrive while the old setting still suppresses its sound.
         _settings.TypingDetectionEnabled = enabled;
         UpdateAudioOutputEnabled();
-        if (!_typing.SetEnabled(enabled))
+        if (!ApplyCues())
         {
             _settings.TypingDetectionEnabled = previous;
             UpdateAudioOutputEnabled();
@@ -139,6 +176,20 @@ public partial class MainWindow : Window, IAppHost
         SaveSettings();
         RefreshHome();
         DetectionStateChanged?.Invoke();
+        return true;
+    }
+
+    internal bool CapturingShortcut => IsActive && (_home.Capturing || _extras.Capturing);
+
+    internal bool ApplyCues()
+    {
+        var matcher = new ShortcutMatcher();
+        foreach (var item in _settings.ShortcutSounds)
+            if (item.Enabled && item.Shortcut != _settings.CorrectionShortcut &&
+                CorrectionController.Parse(item.Shortcut, out var key, out var modifiers))
+                matcher.Add(System.Windows.Input.KeyInterop.VirtualKeyFromKey(key), (int)modifiers, item.Id);
+        if (!_typing.ConfigureCues(matcher, _settings.TypingDetectionEnabled)) return false;
+        UpdateAudioOutputEnabled();
         return true;
     }
 
@@ -152,6 +203,8 @@ public partial class MainWindow : Window, IAppHost
         if (!IsVisible)
             Show();
 
+        if (WindowState == System.Windows.WindowState.Minimized)
+            WindowState = System.Windows.WindowState.Normal;
         Activate();
     }
 
@@ -165,32 +218,37 @@ public partial class MainWindow : Window, IAppHost
         _behaviorPage.Visibility = key == "behavior" ? Visibility.Visible : Visibility.Collapsed;
         _layoutsPage.Visibility = key == "layouts" ? Visibility.Visible : Visibility.Collapsed;
 
+        _extras.Visibility = key == "extras" ? Visibility.Visible : Visibility.Collapsed;
+
         Button? selected = key switch
         {
             "home" => NavHome,
                         "sounds" => NavSounds,
                         "behavior" => NavBehavior,
+            "extras" => NavExtras,
             _ => NavLayouts
         };
 
+        PageName.Text = key == "home" ? "خانه" : System.Windows.Automation.AutomationProperties.GetName(selected!);
+        PageScroll.ScrollToTop();
         SelectNav(selected);
     }
 
     private void SelectNav(Button? selected)
     {
-        Button[] all = { NavHome, NavSounds, NavBehavior, NavLayouts };
+        Button[] all = { NavHome, NavSounds, NavBehavior, NavLayouts, NavExtras };
         foreach (var button in all)
         {
-            button.Background = null;
-            button.Foreground = (Brush)Application.Current.Resources["TextBrush"];
+            button.ClearValue(BackgroundProperty);
+            button.ClearValue(ForegroundProperty);
             button.FontWeight = FontWeights.Normal;
         }
 
         if (selected is null)
             return;
 
-        selected.Background = (Brush)Application.Current.Resources["PrimaryLightBrush"];
-        selected.Foreground = (Brush)Application.Current.Resources["PrimaryDarkBrush"];
+        selected.SetResourceReference(BackgroundProperty, "PrimaryLightBrush");
+        selected.SetResourceReference(ForegroundProperty, "PrimaryDarkBrush");
         selected.FontWeight = FontWeights.SemiBold;
     }
 
@@ -214,17 +272,19 @@ public partial class MainWindow : Window, IAppHost
             // same transition cannot also emit a typing sound.
             if (_settings.LanguageDetectionEnabled && profile is not null)
             {
+                bool started = false;
                 _typing.BeginLanguageTransition(e.Version);
                 try
                 {
-                    if (_audio.PlayProfile(profile, "language-change", e.DetectedAt))
+                    started = _audio.PlayProfile(profile, "language-change", e.DetectedAt);
+                    if (started)
                         _log.Info($"درخواست صدای تغییر زبان {profile.DisplayName} برای 0x{e.Hkl:X8} ثبت شد.");
                     else
                         _log.Warning($"پخش صدای تغییر زبان {profile.DisplayName} برای 0x{e.Hkl:X8} ممکن نشد.");
                 }
                 finally
                 {
-                    _typing.EndLanguageTransition(e.Version);
+                    _typing.EndLanguageTransition(e.Version, started ? profile.Id : null);
                 }
             }
 

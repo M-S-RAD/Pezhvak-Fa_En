@@ -7,7 +7,7 @@ using Pezhvak.Core.Native;
 namespace Pezhvak.Core.Services;
 
 /// <summary>
-/// Global low-level keyboard detector used only to decide that a typing session
+/// Shared keyboard hook for optional shortcut cues and deciding when a typing session
 /// started. The hook itself is tiny: it filters typing keys and enqueues a signal.
 /// A dedicated consumer thread applies the typing rules and calls the audio engine.
 /// No key values, text, window titles, or passwords are stored or logged.
@@ -19,6 +19,17 @@ public sealed class TypingDetectionService : IDisposable
     private const int WM_KEYUP = 0x0101;
     private const int WM_SYSKEYDOWN = 0x0104;
     private const int WM_SYSKEYUP = 0x0105;
+
+    private ShortcutMatcher _cues = new();
+    public event Action<Guid>? CuePressed;
+
+    // Configuration and the Windows callback are serialized on the installing UI thread.
+    public bool ConfigureCues(ShortcutMatcher next, bool typing)
+    {
+        if (!SetEnabled(typing || next.HasBindings)) return false;
+        _cues = next;
+        return true;
+    }
 
     private readonly TypingKeyFilter _filter = new();
 
@@ -33,6 +44,18 @@ public sealed class TypingDetectionService : IDisposable
 
     private readonly object _gate = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly bool _testOnly;
+    private readonly Func<long>? _testClock;
+    private long Timestamp => _testClock?.Invoke() ?? _clock.Elapsed.Ticks;
+
+    internal TypingDetectionService(Func<KeyboardLayoutSnapshot> snapshot,
+        Func<long> clock, Func<uint, LanguageProfile?> resolve, Func<LanguageProfile, bool> play)
+        : this(() => snapshot().Hkl, () => snapshot().Hkl, () => 0,
+            resolve, () => true, play, null, currentSnapshot: snapshot)
+    {
+        _testOnly = true;
+        _testClock = clock;
+    }
     private readonly TypingTrigger _trigger;
     private readonly Func<uint> _currentHkl;
     private readonly Func<KeyboardLayoutSnapshot>? _currentSnapshot;
@@ -45,6 +68,7 @@ public sealed class TypingDetectionService : IDisposable
     private readonly Action<string>? _log;
 
     private readonly ConcurrentQueue<KeySignal> _signals = new();
+    private readonly AutoResetEvent _wake = new(false);
     private readonly NativeMethods.LowLevelKeyboardProc _hookProc;
     private IntPtr _hook;
     private Thread? _consumer;
@@ -98,14 +122,15 @@ public sealed class TypingDetectionService : IDisposable
 
             if (enabled)
             {
+                if (_consumer is { IsAlive: true }) return false;
                 // Never inherit modifier/focus state from a previous hook instance.
                 _filter.Reset();
-                _hook = NativeMethods.SetWindowsHookEx(
+                _hook = _testOnly ? IntPtr.Zero : NativeMethods.SetWindowsHookEx(
                     WH_KEYBOARD_LL,
                     _hookProc,
                     NativeMethods.GetModuleHandle(null),
                     0);
-                if (_hook == IntPtr.Zero)
+                if (!_testOnly && _hook == IntPtr.Zero)
                 {
                     _log?.Invoke("تشخیص تایپ نمی‌تواند Hook سراسری نصب کند.");
                     return false;
@@ -129,8 +154,8 @@ public sealed class TypingDetectionService : IDisposable
             _hook = IntPtr.Zero;
         }
 
-        // Join outside the lock: the consumer needs the same lock while draining.
-        _consumer?.Join(2000);
+        _wake.Set();
+        if (_consumer?.Join(2000) == false) return false;
         lock (_gate)
         {
             _consumer = null;
@@ -153,12 +178,13 @@ public sealed class TypingDetectionService : IDisposable
             _suppressedVersion = version;
     }
 
-    public void EndLanguageTransition(long version)
+    public void EndLanguageTransition(long version, string? playedProfileId = null)
     {
         lock (_gate)
         {
-            if (_suppressedVersion == version)
-                _suppressedVersion = -1;
+            if (_suppressedVersion != version) return;
+            if (playedProfileId is not null) _trigger.NotifyPlayed(playedProfileId, Timestamp);
+            _suppressedVersion = -1;
         }
     }
 
@@ -179,18 +205,17 @@ public sealed class TypingDetectionService : IDisposable
     {
         while (true)
         {
-            KeySignal signal;
             lock (_gate)
             {
-                if (_disposed || !_enabled)
-                    return;
+                if (_disposed || !_enabled) return;
+            }
 
-                if (!_signals.TryDequeue(out signal))
-                {
-                    // Release the lock while waiting; the hook only enqueues.
-                    Thread.Sleep(1);
-                    continue;
-                }
+            // No idle polling and no sleeping under the transition/disable lock.
+            // Set persists if a signal arrives between TryDequeue and WaitOne.
+            if (!_signals.TryDequeue(out var signal))
+            {
+                _wake.WaitOne();
+                continue;
             }
 
             try
@@ -280,7 +305,12 @@ public sealed class TypingDetectionService : IDisposable
         if (target is null)
             return;
 
-        var decision = _trigger.OnKey(signal.Now, target.Id);
+        TypingDecision decision;
+        lock (_gate)
+        {
+            if (_disposed || !_enabled || _suppressedVersion == signal.Version) return;
+            decision = _trigger.Decide(signal.Now, target.Id, deferPlay: true);
+        }
         switch (decision.Kind)
         {
             case TypingDecisionKind.Play when decision.Target is string id:
@@ -289,7 +319,8 @@ public sealed class TypingDetectionService : IDisposable
                 // AudioEngine cancel/generation API, but a stale signal cannot play.
                 try
                 {
-                    if (_currentFocusGeneration?.Invoke() != signal.FocusGeneration)
+                    if ((_currentFocusGeneration?.Invoke() ?? 0) != signal.FocusGeneration ||
+                        _currentVersion() != signal.Version)
                         return;
 
                     if (_currentSnapshot is not null)
@@ -307,9 +338,17 @@ public sealed class TypingDetectionService : IDisposable
                     return;
                 }
 
+                lock (_gate)
+                {
+                    if (_disposed || !_enabled || _suppressedVersion == signal.Version) return;
+                }
                 if (string.Equals(id, target.Id, StringComparison.Ordinal) && _play(target))
                 {
-                    _trigger.NotifyPlayed(target.Id, signal.Now);
+                    lock (_gate)
+                    {
+                        _trigger.NoteActivity(signal.Now);
+                        _trigger.NotifyPlayed(target.Id, Timestamp);
+                    }
                     _log?.Invoke($"تشخیص تایپ: صدای {target.DisplayName} پخش شد.");
                 }
                 else
@@ -319,7 +358,7 @@ public sealed class TypingDetectionService : IDisposable
                 break;
 
             case TypingDecisionKind.SkipCooldown:
-                _log?.Invoke($"تشخیص تایپ: پخش {target.DisplayName} به‌دلیل بازهٔ ۱۰ ثانیهٔ آخرین پخش تایپ انجام نشد.");
+                _log?.Invoke($"تشخیص تایپ: پخش {target.DisplayName} به‌دلیل بازهٔ ۱۰ ثانیهٔ آخرین پخش همین زبان انجام نشد.");
                 break;
 
             case TypingDecisionKind.SkipUnmapped:
@@ -327,6 +366,32 @@ public sealed class TypingDetectionService : IDisposable
                 break;
         }
     }
+    internal void SignalTyping()
+    {
+        // Capture window identity, layout, focus generation and the
+        // committed generation together. No key value, text, window title,
+        // or other private data is retained.
+        KeyboardLayoutSnapshot? snapshot = _currentSnapshot?.Invoke();
+        uint hkl = snapshot?.Hkl ?? _currentHkl();
+        long version = _currentVersion();
+        long focusGeneration = _currentFocusGeneration?.Invoke() ?? 0;
+        // Stopwatch.Elapsed.Ticks uses TimeSpan ticks (100 ns), matching
+        // TypingTrigger's TimeSpan.Ticks-based timeline.
+        long now = Timestamp;
+        if (hkl != 0 && (snapshot is null || snapshot.Value.IsStable))
+        {
+            _signals.Enqueue(new KeySignal(
+                now,
+                hkl,
+                version,
+                snapshot?.Window ?? IntPtr.Zero,
+                snapshot?.ThreadId ?? 0,
+                snapshot?.IsStable ?? true,
+                focusGeneration));
+            _wake.Set();
+        }
+    }
+
     private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
     {
         try
@@ -340,33 +405,20 @@ public sealed class TypingDetectionService : IDisposable
                 var key = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
                 bool isDown = wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN;
 
-                if (!_filter.OnKey(key.vkCode, isDown, key.flags, out bool enqueue))
+                if (_cues.HasBindings && _cues.Match(key.vkCode,
+                    isDown ? NativeMethods.ShortcutModifiers(key.flags) : 0,
+                    isDown, (key.flags & 0x12) != 0) is Guid cue)
+                    CuePressed?.Invoke(cue);
+
+                bool? held = isDown && TypingKeys.IsTypingKeyCore(key.vkCode)
+                    ? NativeMethods.ShortcutHeld() : null;
+                if (!_filter.OnKey(key.vkCode, isDown, key.flags, out bool enqueue, held))
                     return NativeMethods.CallNextHookEx(_hook, nCode, wParam, lParam);
 
-                if (!enqueue)
+                if (!enqueue || !_audioEnabled())
                     return NativeMethods.CallNextHookEx(_hook, nCode, wParam, lParam);
 
-                // Capture window identity, layout, focus generation and the
-                // committed generation together. No key value, text, window title,
-                // or other private data is retained.
-                KeyboardLayoutSnapshot? snapshot = _currentSnapshot?.Invoke();
-                uint hkl = snapshot?.Hkl ?? _currentHkl();
-                long version = _currentVersion();
-                long focusGeneration = _currentFocusGeneration?.Invoke() ?? 0;
-                // Stopwatch.Elapsed.Ticks uses TimeSpan ticks (100 ns), matching
-                // TypingTrigger's TimeSpan.Ticks-based timeline.
-                long now = _clock.Elapsed.Ticks;
-                if (hkl != 0 && (snapshot is null || snapshot.Value.IsStable))
-                {
-                    _signals.Enqueue(new KeySignal(
-                        now,
-                        hkl,
-                        version,
-                        snapshot?.Window ?? IntPtr.Zero,
-                        snapshot?.ThreadId ?? 0,
-                        snapshot?.IsStable ?? true,
-                        focusGeneration));
-                }
+                SignalTyping();
             }
         }
         catch
@@ -397,7 +449,8 @@ public sealed class TypingDetectionService : IDisposable
             _hook = IntPtr.Zero;
         }
 
-        _consumer?.Join(2000);
+        _wake.Set();
+        if (_consumer?.Join(2000) != false) _wake.Dispose();
         lock (_gate)
         {
             _consumer = null;

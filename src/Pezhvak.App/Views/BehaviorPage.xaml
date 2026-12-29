@@ -2,7 +2,6 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
-        <TextBlock Text="رفتار" Style="{StaticResource PageTitle}"/>
         <TextBlock Text="رویدادهای شروع، بستن پنجره و تأخیر تشخیص را تنظیم کنید. همهٔ تغییرات خودکار ذخیره می‌شوند."
                    Style="{StaticResource MutedText}" Margin="0,6,0,0"/>
 
@@ -16,15 +15,15 @@
 
                 <TextBlock Text="تأخیر تشخیص: ۳۰ میلی‌ثانیه (پیش‌فرض). برنامه در هر دور شناسهٔ پنجره و thread و HKL را با بررسی پایداری focus می‌خواند؛ تغییر موقت پنجره رد می‌شود و هیچ خوانایی از دیسک یا پردازش صوتی در این حلقه انجام نمی‌شود."
                            Style="{StaticResource SmallMutedText}" Margin="0,16,0,0"/>
-                <TextBlock Text="صداهای فعال هم‌زمان مخلوط می‌شوند و صدا پیشین متوقف نمی‌شود. برای تشخیص تایپ از Keyboard Hook سراسری استفاده می‌شود، اما فقط کلیدهای تایپ/نوشتن (حروف، اعداد و علائم) شمرده می‌شوند؛ Space، Enter، modifiers، Arrowها و کلیدهای ناوبری صدا نمی‌گیرند."
+                <TextBlock Text="صداهای فعال هم‌زمان مخلوط می‌شوند و صدا پیشین متوقف نمی‌شود. تشخیص تایپ و میان‌برهای صوتی از یک Hook مشترک استفاده می‌کنند. برای شروع تایپ فقط کلیدهای تایپ/نوشتن (حروف، اعداد و علائم) شمرده می‌شوند؛ Space، Enter، modifiers، Arrowها و کلیدهای ناوبری صدا نمی‌گیرند."
                            Style="{StaticResource SmallMutedText}" Margin="0,8,0,0"/>
             </StackPanel>
         </Border>
 
         <Border Style="{StaticResource CardBorder}" Margin="0,14,0,0">
             <StackPanel>
-                <TextBlock Text="حریم خصوصی و پرتکرار" Style="{StaticResource SectionTitle}"/>
-                <TextBlock Text="پژواک متن تایپ‌شده، عنوان پنجره یا محتوای برنامه‌های دیگر را نمی‌خواند و هیچ اطلاعاتی ارسال نمی‌کند. برای تشخیص تایپ فقط کد کلید و وضعیت چیدمان خوانده می‌شود. صدای تکراری برای زبان/پروفایل ثابت پخش نمی‌شود."
+                <TextBlock Text="حریم خصوصی" Style="{StaticResource SectionTitle}"/>
+                <TextBlock Text="تشخیص تایپ تاریخچه نمی‌سازد. فقط با فرمان اصلاح، انتخاب یا بخش پیش از نشانگر بررسی می‌شود. در کادر تک‌خطی ویندوز ممکن است کل کادر کوتاه (حداکثر ۵۱۲ واحد) برای تأیید خوانده شود. متن در فایل یا کلیپ‌بورد ذخیره و به شبکه ارسال نمی‌شود."
                            Style="{StaticResource MutedText}" Margin="0,6,0,0"/>
             </StackPanel>
         </Border>

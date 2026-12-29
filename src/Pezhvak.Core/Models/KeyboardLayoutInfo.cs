@@ -44,5 +44,14 @@ public enum SoundId
     Persian = 1,
     English = 2,
     Default3 = 3,
-    Default4 = 4
+    Default4 = 4,
+    Correct = 5,
+    Copy = 6,
+    Paste = 7,
+    Drop = 8,
+    Crystal = 9,
+    Breeze = 10,
+    Orbit = 11,
+    Wood = 12,
+    Spark = 13
 }

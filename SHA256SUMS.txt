@@ -1,1 +1,1 @@
-﻿8f54b6e114a11c8da6f5053eff9abb8483bd6fae7ecd5e6c23417062a84bc536  Pezhvak-Setup-x64.exe
+c8560daaca9cebd67a395c73a0e5efad13ae0148fdc31e73d06da7d10b01a298  Pezhvak-Setup-x64.exe

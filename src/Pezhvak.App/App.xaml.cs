@@ -19,14 +19,16 @@ public partial class App : Application
     private KeyboardLayoutService _layouts = null!;
     private TypingDetectionService _typing = null!;
 
+    internal CorrectionController Correction { get; private set; } = null!;
     private MainWindow? _window;
     private NotifyIcon? _tray;
     private Icon? _trayIcon;
     private ToolStripMenuItem? _trayLanguageToggle;
     private ToolStripMenuItem? _trayTypingToggle;
     private bool _exiting;
-    private bool _balloonShown;
     private Mutex? _instanceMutex;
+    private EventWaitHandle? _showRequest;
+    private RegisteredWaitHandle? _showListener;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -34,10 +36,19 @@ public partial class App : Application
 
         // One running instance only. A second launch brings the existing window
         // to the front instead of loading a second audio engine and writing duplicates.
+        bool login = e.Args.Contains("--startup", StringComparer.OrdinalIgnoreCase);
+        bool minimized = e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
+        bool manual = e.Args.Contains("--show", StringComparer.OrdinalIgnoreCase) || (!login && !minimized);
+        // Create the signal before election: even a launch during initialization is retained.
+        _showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Pezhvak.ShowWindow");
         _instanceMutex = new Mutex(initiallyOwned: true, @"Local\Pezhvak.SingleInstance", out bool isNewInstance);
         if (!isNewInstance)
         {
-            BringExistingToFront();
+            if (manual)
+            {
+                AllowExistingForeground();
+                _showRequest.Set();
+            }
             Shutdown();
             return;
         }
@@ -108,65 +119,65 @@ public partial class App : Application
             currentSnapshot: () => _layouts.CurrentSnapshot(),
             currentFocusGeneration: () => _layouts.FocusGeneration);
 
-        if (!_typing.SetEnabled(_settings.TypingDetectionEnabled))
+        _typing.CuePressed += id =>
         {
-            _settings.TypingDetectionEnabled = false;
-            _settingsService.Save(_settings);
-            _audio.SetEnabled(_settings.BackgroundAudioEnabled);
-        }
+            if (_window?.CapturingShortcut != true) Dispatcher.InvokeAsync(() => PlayCue(id));
+        };
 
+        Correction = new CorrectionController(
+            Views.Notice.ShowMessage,
+            () => { if (_settings.CorrectionSound.HasSound) _audio.PlayCorrection(_settings.CorrectionSound); });
+        Correction.Bind(_settings.CorrectionShortcut);
         _window = new MainWindow(_settings, _settingsService, _sounds, _audio, _layouts, _typing, _settingsService.Log, ExitApp);
+        MainWindow = _window;
+        if (!_window.ApplyCues()) Views.Notice.ShowMessage("تشخیص تایپ و میان‌برها فعال نشد. تنظیمات را بررسی کنید.");
         _window.AudioStateChanged += _ => UpdateTrayDetectionToggles();
         _window.DetectionStateChanged += UpdateTrayDetectionToggles;
         _window.Closing += OnWindowClosing;
 
-        bool startHidden = _settings.StartInTray || _settings.StartMinimized;
-        if (startHidden)
+        CreateTray();
+        _showListener = ThreadPool.RegisterWaitForSingleObject(_showRequest, (_, _) =>
         {
-            // Create the window (and its logic) but do not show it. The tray icon
-            // is the only UI until the user opens Pezhvak from the tray or elsewhere.
-            CreateTray();
-        }
-        else
-        {
-            _window.Show();
-            CreateTray();
+            Dispatcher.InvokeAsync(() => { if (!_exiting) _window?.ShowWindow(); });
+        }, null, Timeout.Infinite, executeOnlyOnce: false);
 
-            if (e.Args.Any(arg => arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase)))
+        if (manual || (!minimized && !_settings.StartInTray && !_settings.StartMinimized))
+            _window.ShowWindow();
+    }
+
+    private static void AllowExistingForeground()
+    {
+        // A hidden WPF window has no discoverable Process.MainWindowHandle.
+        // Pass focus permission to our own executable, never rely on a visible HWND.
+        using var current = Process.GetCurrentProcess();
+        foreach (var other in Process.GetProcessesByName(current.ProcessName))
+        {
+            using (other)
             {
-                _window.Hide();
-                ShowTrayBalloon("پژواک در System Tray قرار گرفت.");
+                try
+                {
+                    if (other.Id != current.Id && other.SessionId == current.SessionId &&
+                        string.Equals(other.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+                        AllowSetForegroundWindow(other.Id);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+                {
+                    // Activation is best effort; still signal the running instance.
+                }
             }
         }
     }
 
-    private void BringExistingToFront()
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int processId);
+
+    protected override void OnExit(ExitEventArgs e)
     {
-        try
-        {
-            var current = Process.GetCurrentProcess();
-            var existing = Process.GetProcessesByName("Pezhvak")
-                .FirstOrDefault(p => p.Id != current.Id && p.MainWindowHandle != IntPtr.Zero);
-
-            if (existing is null)
-                return;
-
-            ShowWindow(existing.MainWindowHandle, SW_RESTORE);
-            SetForegroundWindow(existing.MainWindowHandle);
-        }
-        catch
-        {
-            // The second instance exits regardless; the user can use the tray icon.
-        }
+        _showListener?.Unregister(null);
+        _showRequest?.Dispose();
+        _instanceMutex?.Dispose();
+        base.OnExit(e);
     }
-
-    private const int SW_RESTORE = 9;
-
-    [DllImport("user32.dll")]
-    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     private void LoadCustomSounds()
     {
@@ -175,7 +186,7 @@ public partial class App : Application
             "Pezhvak",
             "Sounds");
 
-        foreach (var profile in _settings.LanguageProfiles)
+        foreach (var profile in _settings.LanguageProfiles.Append(_settings.CorrectionSound).Concat(_settings.ShortcutSounds.Select(x => x.Sound)))
         {
             if (string.IsNullOrWhiteSpace(profile.CustomFile))
                 continue;
@@ -246,6 +257,10 @@ public partial class App : Application
         exit.Click += (_, _) => ExitApp();
 
         menu.Items.Add(open);
+        var fix = new ToolStripMenuItem("اصلاح متن تایپ‌شده");
+        fix.Click += (_, _) => Correction.FromTray();
+        menu.Opening += (_, _) => fix.ShortcutKeyDisplayString = Correction.Registered ?? "";
+        menu.Items.Add(fix);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_trayLanguageToggle);
         menu.Items.Add(_trayTypingToggle);
@@ -253,9 +268,14 @@ public partial class App : Application
         menu.Items.Add(exit);
 
         _tray.ContextMenuStrip = menu;
-        _tray.DoubleClick += (_, _) => _window?.ShowWindow();
+        _tray.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) _window?.ShowWindow();
+        };
         _tray.Visible = true;
         UpdateTrayDetectionToggles();
+        if (Correction.Registered is null)
+            Views.Notice.ShowMessage("میان‌بر اصلاح در دسترس نیست. در خانه آن را تغییر دهید.");
     }
 
     private void UpdateTrayDetectionToggles()
@@ -270,13 +290,11 @@ public partial class App : Application
             _trayTypingToggle.Checked = _window.Settings.TypingDetectionEnabled;
     }
 
-    private void ShowTrayBalloon(string message)
+    private void PlayCue(Guid id)
     {
-        if (_balloonShown || _tray is null)
-            return;
-
-        _balloonShown = true;
-        _tray.ShowBalloonTip(2500, "پژواک", message, ToolTipIcon.Info);
+        if (_exiting) return;
+        var item = _settings.ShortcutSounds.FirstOrDefault(s => s.Enabled && s.Id == id);
+        if (item?.Sound.HasSound == true) _audio.PlayShortcut(item.Sound);
     }
 
     private void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -289,7 +307,6 @@ public partial class App : Application
             e.Cancel = true;
             _window?.Hide();
             _settingsService.Log.Info("Window closed by user; kept running in the system tray.");
-            ShowTrayBalloon("پژواک در System Tray باقی ماند.");
         }
         else
         {
@@ -315,6 +332,7 @@ public partial class App : Application
             // Best effort on exit.
         }
 
+        Correction.Dispose();
         _audio.Dispose();
         _typing.Dispose();
         _layouts.Dispose();

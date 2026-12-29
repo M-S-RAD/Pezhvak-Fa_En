@@ -23,6 +23,15 @@
     <Content Include="..\..\EN.wav" CopyToOutputDirectory="PreserveNewest" Link="EN.wav" />
     <Content Include="..\..\Default3.wav" CopyToOutputDirectory="PreserveNewest" Link="Default3.wav" />
     <Content Include="..\..\Default4.wav" CopyToOutputDirectory="PreserveNewest" Link="Default4.wav" />
+    <Content Include="..\..\Correct.wav" CopyToOutputDirectory="PreserveNewest" Link="Correct.wav" />
+    <Content Include="..\..\Copy.wav" CopyToOutputDirectory="PreserveNewest" Link="Copy.wav" />
+    <Content Include="..\..\Paste.wav" CopyToOutputDirectory="PreserveNewest" Link="Paste.wav" />
+    <Content Include="..\..\Drop.wav" CopyToOutputDirectory="PreserveNewest" Link="Drop.wav" />
+    <Content Include="..\..\Crystal.wav" CopyToOutputDirectory="PreserveNewest" Link="Crystal.wav" />
+    <Content Include="..\..\Breeze.wav" CopyToOutputDirectory="PreserveNewest" Link="Breeze.wav" />
+    <Content Include="..\..\Orbit.wav" CopyToOutputDirectory="PreserveNewest" Link="Orbit.wav" />
+    <Content Include="..\..\Wood.wav" CopyToOutputDirectory="PreserveNewest" Link="Wood.wav" />
+    <Content Include="..\..\Spark.wav" CopyToOutputDirectory="PreserveNewest" Link="Spark.wav" />
     <Content Include="TestAssets\sample.mp3" CopyToOutputDirectory="PreserveNewest" Link="TestAssets\sample.mp3" />
   </ItemGroup>
 

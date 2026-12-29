@@ -27,9 +27,21 @@ public sealed class AppSettings
 
     /// <summary>Background output must remain alive when either detector is enabled.</summary>
     [JsonIgnore]
-    public bool BackgroundAudioEnabled => LanguageDetectionEnabled || TypingDetectionEnabled;
+    public bool BackgroundAudioEnabled => LanguageDetectionEnabled || TypingDetectionEnabled || ShortcutSounds.Any(s => s.Enabled);
 
-    public bool StartOnLogin { get; set; }
+    public string Theme { get; set; } = "Auto";
+    public string NextTheme() => Theme switch { "Light" => "Dark", "Dark" => "Auto", _ => "Light" };
+
+    public const string DefaultShortcut = "Ctrl+Space";
+    public List<ShortcutSound> ShortcutSounds { get; set; } = ShortcutSound.Defaults();
+    public string CorrectionShortcut { get; set; } = DefaultShortcut;
+    public LanguageProfile CorrectionSound { get; set; } = NewCorrectionSound();
+    private static LanguageProfile NewCorrectionSound() => new()
+    {
+        Id = "correction", DisplayName = "اصلاح موفق متن", DefaultSoundId = SoundId.Correct
+    };
+
+    public bool StartOnLogin { get; set; } = true;
 
     public bool StartMinimized { get; set; }
 
@@ -56,10 +68,36 @@ public sealed class AppSettings
 
     public void Normalize()
     {
+        if (Theme is not ("Dark" or "Light" or "Auto")) Theme = "Auto";
         // The old UI exposed a fixed 150 ms poll. Detect transitions much more
         // aggressively; this is the largest app-side term in the reaction time.
         CheckIntervalMs = 30;
         AudioVolumePercent = Math.Clamp(AudioVolumePercent, 0, 100);
+
+        if (string.IsNullOrWhiteSpace(CorrectionShortcut)) CorrectionShortcut = DefaultShortcut;
+        ShortcutSounds ??= ShortcutSound.Defaults();
+        ShortcutSounds.RemoveAll(item => item is null);
+        var ids = new HashSet<Guid>();
+        foreach (var item in ShortcutSounds)
+        {
+            if (item.Id == Guid.Empty || !ids.Add(item.Id)) { item.Id = Guid.NewGuid(); ids.Add(item.Id); }
+            item.Name ??= "";
+            item.Shortcut ??= "";
+            item.Sound ??= new();
+            item.Sound.Id = "cue" + item.Id.ToString("N");
+            item.Sound.DisplayName = "صدای میان‌بر";
+            item.Sound.Layouts = [];
+            string? file = SanitizeFileName(item.Sound.CustomFile);
+            item.Sound.CustomFile = file != null && Path.GetFileNameWithoutExtension(file) == "custom-" + item.Sound.Id ? file : null;
+            if (item.Sound.DefaultSoundId is SoundId sound && !Enum.IsDefined(sound)) item.Sound.DefaultSoundId = null;
+        }
+        CorrectionSound ??= NewCorrectionSound();
+        CorrectionSound.Id = "correction";
+        CorrectionSound.DisplayName = "اصلاح موفق متن";
+        CorrectionSound.Layouts = [];
+        CorrectionSound.CustomFile = SanitizeFileName(CorrectionSound.CustomFile);
+        if (CorrectionSound.DefaultSoundId is SoundId id && !Enum.IsDefined(id))
+            CorrectionSound.DefaultSoundId = SoundId.Correct;
 
         if (LanguageProfiles is null)
             LanguageProfiles = new List<LanguageProfile>();

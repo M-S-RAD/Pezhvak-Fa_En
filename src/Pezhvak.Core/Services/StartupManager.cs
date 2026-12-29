@@ -26,6 +26,7 @@ public static class StartupManager
                       ?? Path.Combine(AppContext.BaseDirectory, "Pezhvak.exe");
 
         shortcut.TargetPath = exe;
+        shortcut.Arguments = "--startup";
         shortcut.WorkingDirectory = AppContext.BaseDirectory;
         shortcut.IconLocation = $"{exe},0";
         shortcut.Description = "پژواک";

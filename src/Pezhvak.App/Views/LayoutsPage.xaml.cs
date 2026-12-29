@@ -75,13 +75,12 @@ public partial class LayoutsPage : UserControl
             text.Children.Add(new TextBlock
             {
                 Text = info.DisplayName,
-                Foreground = (Brush)Application.Current.Resources["TextBrush"],
                 FontSize = 14
             });
             text.Children.Add(new TextBlock
             {
                 Text = info.HklText,
-                Foreground = (Brush)Application.Current.Resources["MutedBrush"],
+                Style = (Style)Application.Current.Resources["SmallMutedText"],
                 FontSize = 11
             });
 
@@ -150,6 +149,6 @@ public partial class LayoutsPage : UserControl
     private void UpdateStatus(string message)
     {
         StatusText.Text = message;
-        StatusText.Foreground = (Brush)Application.Current.Resources["MutedBrush"];
+        StatusText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedBrush");
     }
 }

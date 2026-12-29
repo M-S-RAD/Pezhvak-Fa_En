@@ -23,54 +23,43 @@ public sealed class TypingKeyFilter
     private const int VK_LWIN = 0x5B;
     private const int VK_RWIN = 0x5C;
 
-    private int _ctrlCount;
-    private int _altCount;
-    private int _winCount;
+    // One bit per side or generic modifier; auto-repeat never adds a second hold.
+    private int _held;
 
-    public void Reset()
-    {
-        _ctrlCount = 0;
-        _altCount = 0;
-        _winCount = 0;
-    }
+    public void Reset() => _held = 0;
 
     /// <summary>
     /// Returns true when the event should be passed on; enqueue is true only for a
     /// non-modifier key-down that is a typing key with no active Ctrl/Alt/Win and
-    /// without LLKHF_ALTDOWN. Modifier events update counts and never enqueue.
+    /// without LLKHF_ALTDOWN. Modifier events update the held mask and never enqueue.
     /// </summary>
-    public bool OnKey(int vk, bool isDown, int flags, out bool enqueue)
+    public bool OnKey(int vk, bool isDown, int flags, out bool enqueue, bool? shortcutHeld = null)
     {
         enqueue = false;
 
-        if (vk is VK_CONTROL or VK_LCONTROL or VK_RCONTROL)
+        int bit = vk switch
         {
-            Adjust(ref _ctrlCount, isDown);
-            return false;
-        }
-
-        if (vk is VK_MENU or VK_LMENU or VK_RMENU)
+            VK_CONTROL => 1, VK_LCONTROL => 2, VK_RCONTROL => 4,
+            VK_MENU => 8, VK_LMENU => 16, VK_RMENU => 32,
+            VK_LWIN => 64, VK_RWIN => 128, _ => 0
+        };
+        if (bit != 0)
         {
-            Adjust(ref _altCount, isDown);
-            return false;
-        }
-
-        if (vk is VK_LWIN or VK_RWIN)
-        {
-            Adjust(ref _winCount, isDown);
+            _held = isDown ? _held | bit : _held & ~bit;
             return false;
         }
 
         if (!isDown)
             return false;
 
-        if ((flags & LLKHF_ALTDOWN) != 0 || _ctrlCount > 0 || _altCount > 0 || _winCount > 0)
+        // For a writing key, the modifiers predate this hook callback. A live
+        // state sample repairs missing up/down notifications after lock or UAC.
+        if (shortcutHeld == false) _held = 0;
+        const int Injected = 0x10;
+        if ((flags & (LLKHF_ALTDOWN | Injected)) != 0 || shortcutHeld == true || _held != 0)
             return false;
 
         enqueue = TypingKeys.IsTypingKeyCore(vk);
         return true;
     }
-
-    private static void Adjust(ref int count, bool isDown)
-        => count = isDown ? count + 1 : Math.Max(0, count - 1);
 }

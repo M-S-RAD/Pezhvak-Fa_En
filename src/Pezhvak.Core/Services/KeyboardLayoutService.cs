@@ -60,6 +60,9 @@ public sealed class KeyboardLayoutService : IDisposable
     private bool _needsBaseline;
     private KeyboardLayoutSnapshot? _pending;
     private bool _disposed;
+    private readonly Func<long> _nowMs = () => Environment.TickCount64;
+    private long _settleUntilMs;
+    private const int ActivationGraceMs = 350;
 
     public KeyboardLayoutService(int intervalMs = 30)
         : this(ReadForegroundHkl, enableTimer: true, intervalMs, useFakeHkl: false, ReadForegroundSnapshot)
@@ -83,9 +86,11 @@ public sealed class KeyboardLayoutService : IDisposable
     internal KeyboardLayoutService(
         Func<KeyboardLayoutSnapshot> snapshotProvider,
         bool enableTimer,
-        int intervalMs = 150)
+        int intervalMs = 150,
+        Func<long>? nowMs = null)
         : this(() => snapshotProvider().Hkl, enableTimer, intervalMs, useFakeHkl: false, snapshotProvider)
     {
+        if (nowMs is not null) _nowMs = nowMs;
     }
 
     private KeyboardLayoutService(
@@ -179,6 +184,7 @@ public sealed class KeyboardLayoutService : IDisposable
                 return;
 
             _version = 0;
+            _settleUntilMs = 0;
             _pending = null;
             _needsBaseline = false;
 
@@ -276,6 +282,11 @@ public sealed class KeyboardLayoutService : IDisposable
                         // committed state, but do not let a partial transition become pending.
                         if (snapshot.Hkl == 0)
                         {
+                            if (snapshot.Window != _lastForegroundWindow || snapshot.ThreadId != _lastThreadId)
+                            {
+                                _needsBaseline = true;
+                                _focusGeneration++;
+                            }
                             _pending = null;
                             return;
                         }
@@ -288,6 +299,15 @@ public sealed class KeyboardLayoutService : IDisposable
                             snapshot.ThreadId != _lastThreadId)
                         {
                             _focusGeneration++;
+                            _settleUntilMs = _nowMs() + ActivationGraceMs;
+                            SetBaselineLocked(snapshot);
+                            return;
+                        }
+
+                        // Windows may restore an app's HKL well after its HWND is stable.
+                        // Never extend this grace interval on each poll or mute typing.
+                        if (_nowMs() < _settleUntilMs)
+                        {
                             SetBaselineLocked(snapshot);
                             return;
                         }

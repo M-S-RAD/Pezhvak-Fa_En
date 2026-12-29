@@ -1,0 +1,31 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="BgBrush" Color="#0D181C"/>
+    <SolidColorBrush x:Key="CardBrush" Color="#16272D"/>
+    <SolidColorBrush x:Key="SurfaceSoftBrush" Color="#20353D"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="#2D444C"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#E8F4F3"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#A4BFC3"/>
+    <SolidColorBrush x:Key="PrimaryBrush" Color="#62E4C7"/>
+    <SolidColorBrush x:Key="PrimaryDarkBrush" Color="#99F0D7"/>
+    <SolidColorBrush x:Key="PrimaryLightBrush" Color="#153F39"/>
+    <SolidColorBrush x:Key="SuccessBrush" Color="#6BE5B7"/>
+    <SolidColorBrush x:Key="SuccessLightBrush" Color="#183E36"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#FF91A0"/>
+    <SolidColorBrush x:Key="DangerLightBrush" Color="#502732"/>
+    <SolidColorBrush x:Key="ActionBrush" Color="#42CDAF"/>
+    <SolidColorBrush x:Key="OnActionBrush" Color="#092E27"/>
+    <SolidColorBrush x:Key="TrackBrush" Color="#527079"/>
+    <SolidColorBrush x:Key="VioletBrush" Color="#C0ACFF"/>
+    <SolidColorBrush x:Key="VioletSoftBrush" Color="#322D51"/>
+    <SolidColorBrush x:Key="VioletLineBrush" Color="#554777"/>
+    <SolidColorBrush x:Key="OceanBrush" Color="#8BCBFF"/>
+    <SolidColorBrush x:Key="OceanSoftBrush" Color="#163854"/>
+    <SolidColorBrush x:Key="OceanLineBrush" Color="#2B5476"/>
+    <SolidColorBrush x:Key="TealLineBrush" Color="#276155"/>
+    <SolidColorBrush x:Key="DemoBrush" Color="#0C1F26"/>
+    <SolidColorBrush x:Key="GlowBrush" Color="#5EE4C0"/>
+    <SolidColorBrush x:Key="GlowSoftBrush" Color="#2D5F55"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#FFC178"/>
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#493222"/>
+</ResourceDictionary>

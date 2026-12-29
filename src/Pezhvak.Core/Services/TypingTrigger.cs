@@ -31,11 +31,16 @@ public sealed class TypingTrigger
     }
 
     public TypingDecision OnKey(long now, string? target)
+        => Decide(now, target, deferPlay: false);
+
+    // The worker must not consume the session until the foreground is rechecked
+    // and audio has started. Ordinary key activity still extends the session.
+    internal TypingDecision Decide(long now, string? target, bool deferPlay)
     {
         // A key that arrives within the typing pause belongs to the same typing
         // session. It must not start another sound, even if a language cooldown
         // has expired meanwhile.
-        if (_lastTypingKeyTicks >= 0 && now - _lastTypingKeyTicks <= _pauseTicks)
+        if (_lastTypingKeyTicks >= 0 && now - _lastTypingKeyTicks < _pauseTicks)
         {
             // Extend the session; otherwise continuous typing would eventually
             // look like a long pause and trigger a new sound.
@@ -43,7 +48,7 @@ public sealed class TypingTrigger
             return new(TypingDecisionKind.SkipTypingSession, target);
         }
 
-        _lastTypingKeyTicks = now;
+        if (!deferPlay || target is null) NoteActivity(now);
 
         if (target is null)
             return new(TypingDecisionKind.SkipUnmapped, null);
@@ -51,7 +56,10 @@ public sealed class TypingTrigger
         if (!_lastPlayTicks.TryGetValue(target!, out long lastPlay))
             lastPlay = -1;
         if (lastPlay >= 0 && now - lastPlay < _cooldownTicks)
+        {
+            NoteActivity(now);
             return new(TypingDecisionKind.SkipCooldown, target);
+        }
 
         return new(TypingDecisionKind.Play, target);
     }

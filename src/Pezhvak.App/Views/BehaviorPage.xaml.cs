@@ -1,4 +1,6 @@
 ﻿using System.Windows;
+using System.Windows.Input;
+using Pezhvak.Core.Models;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Application = System.Windows.Application;
@@ -87,6 +89,6 @@ public partial class BehaviorPage : UserControl
                 ? "میانبر در پوشهٔ Startup سیستم ساخته شده است."
                 : "در ورود به ویندوز اجرا می‌شود (میانبر در حال ساخت/به‌روزرسانی)."
             : "در ورود به ویندوز اجرا نمی‌شود.";
-        LoginStatus.Foreground = (Brush)Application.Current.Resources["MutedBrush"];
+        LoginStatus.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
     }
 }

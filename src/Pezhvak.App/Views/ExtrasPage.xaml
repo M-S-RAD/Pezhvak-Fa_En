@@ -1,0 +1,23 @@
+<UserControl x:Class="Pezhvak.App.Views.ExtrasPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Text="صدای میان‌برها" Style="{StaticResource SectionTitle}" Margin="0,12,0,4"/>
+        <TextBlock Text="روی میان‌بر بزنید و کلیدهای دلخواه را فشار دهید. صدا با فشردن کلیدها پخش می‌شود و جلوی عملکرد اصلی را نمی‌گیرد. نام اختیاری است." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+        <StackPanel x:Name="Rows"/>
+        <Button x:Name="Add" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Height="54" Click="AddRow">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="+" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}"/><TextBlock Text="افزودن میان‌بر" VerticalAlignment="Center" Margin="10,0,10,0"/></StackPanel>
+        </Button>
+        <Border Style="{StaticResource CardBorder}" Margin="0,18,0,0">
+            <StackPanel>
+                <TextBlock Text="تبدیل دستی" Style="{StaticResource SectionTitle}"/>
+                <TextBlock Text="اگر برنامه‌ای اجازهٔ اصلاح مستقیم نداد، فقط بخش اشتباه را اینجا وارد کنید. نتیجه را با Ctrl+C بردارید. با خروج از این صفحه متن پاک می‌شود." TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,6,0,10"/>
+                <TextBox x:Name="Manual" Padding="10" TextWrapping="Wrap" MaxLength="512" IsUndoEnabled="False" AutomationProperties.Name="متن اشتباه"/>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button x:Name="ConvertText" Style="{StaticResource PrimaryButton}" Content="تبدیل و انتخاب متن" Click="ConvertManual"/>
+                    <Button Style="{StaticResource SecondaryButton}" Content="پاک کردن" Margin="10,0,10,0" Click="ClearManual"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -1,9 +1,9 @@
-﻿; Pezhvak 1.2.4 - per-user Windows installer (Inno Setup 6/7)
+﻿; Pezhvak 2.0.1 - per-user Windows installer (Inno Setup 6/7)
 ; Build: iscc install.iss
 ; Output: ..\..\release\Pezhvak-Setup-x64.exe
 
 #define AppName "Pezhvak"
-#define AppVersion "1.2.4"
+#define AppVersion "2.0.1"
 #define PublishDir "..\..\release\publish"
 #define AppIcon "..\..\src\Pezhvak.App\Assets\pezhvak.ico"
 
@@ -46,9 +46,21 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
+; Mark login launches. Upgrade existing shortcuts without re-enabling an opt-out.
+Name: "{userstartup}\Pezhvak"; Filename: "{app}\Pezhvak.exe"; Parameters: "--startup"; WorkingDir: "{app}"; Check: ShouldWriteStartup
 Name: "{group}\Pezhvak"; Filename: "{app}\Pezhvak.exe"; Comment: "Keyboard language detector and sound cues"
 Name: "{group}\Uninstall Pezhvak"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Pezhvak"; Filename: "{app}\Pezhvak.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Pezhvak.exe"; Description: "{cm:LaunchProgram,Pezhvak}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Pezhvak.exe"; Parameters: "--show"; Description: "{cm:LaunchProgram,Pezhvak}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+Type: files; Name: "{userstartup}\Pezhvak.lnk"
+
+[Code]
+function ShouldWriteStartup: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{userstartup}\Pezhvak.lnk')) or
+            not FileExists(ExpandConstant('{localappdata}\Pezhvak\settings.json'));
+end;

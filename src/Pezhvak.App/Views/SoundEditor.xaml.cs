@@ -26,12 +26,19 @@ public partial class SoundEditor : UserControl
         _profile = profile;
         InitializeComponent();
 
-        TitleText.Text = profile.DisplayName;
-        DescriptionText.Text = $"صدایی که هنگام تغییر به {profile.DisplayName} پخش می‌شود. WAV، MP3، WMA، M4A/AAC، AIFF و فرمت‌های پشتیبانی‌شدهٔ Windows Media Foundation پذیرفته می‌شوند.";
+        bool cue = host.Settings.ShortcutSounds.Any(x => x.Sound == profile);
+        if (cue)
+        {
+            Frame.Margin = new Thickness(0);
+            Frame.BorderThickness = new Thickness(0);
+            Options.IsExpanded = true;
+            Options.Template = (ControlTemplate)FindResource("CueDetails");
+        }
+        TitleText.Text = cue ? "انتخاب صدا" : profile.DisplayName;
+        DescriptionText.Text = cue ? "از فهرست انتخاب کنید یا فایل صوتی دلخواهتان را باز کنید." : profile == host.Settings.CorrectionSound
+            ? "فقط بعد از تأیید جایگزینی متن پخش می‌شود. می‌توانید فایل شخصی انتخاب کنید یا صدا را ببندید."
+            : $"صدایی که هنگام تغییر به {profile.DisplayName} پخش می‌شود. WAV، MP3، WMA، M4A/AAC، AIFF و فرمت‌های پشتیبانی‌شدهٔ Windows Media Foundation پذیرفته می‌شوند.";
         DefaultSoundComboBox.SelectionChanged += OnDefaultSoundChanged;
-        PickButton.Click += OnPickClick;
-        PlayButton.Click += OnPlayClick;
-        ResetButton.Click += OnResetClick;
         Refresh();
     }
 
@@ -48,28 +55,27 @@ public partial class SoundEditor : UserControl
             SourceText.Text = "منبع: فایل شخصی";
             FileText.Text = resolved?.DisplayName ?? _profile.CustomFile ?? "—";
             StatusText.Text = "آمادهٔ پخش";
-            StatusText.Foreground = (Brush)Application.Current.Resources["SuccessBrush"];
+            StatusText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "SuccessBrush");
             HeaderStatus.Text = "شخصی";
-            HeaderStatus.Foreground = (Brush)Application.Current.Resources["SuccessBrush"];
+            HeaderStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "SuccessBrush");
         }
         else if (resolved is not null)
         {
             SourceText.Text = "منبع: صدای پیش‌فرض";
             FileText.Text = resolved.DisplayName;
             StatusText.Text = error ?? "آمادهٔ پخش";
-            StatusText.Foreground = (Brush)Application.Current.Resources[
-                error is null ? "SuccessBrush" : "DangerBrush"];
-            HeaderStatus.Text = "پیش‌فرض";
-            HeaderStatus.Foreground = (Brush)Application.Current.Resources["MutedBrush"];
+            StatusText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, error is null ? "SuccessBrush" : "DangerBrush");
+            HeaderStatus.Text = _profile.DefaultSoundId is SoundId sound ? SoundCatalog.DisplayName(sound) : "پیش‌فرض";
+            HeaderStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedBrush");
         }
         else
         {
             SourceText.Text = "منبع: بدون صدا";
             FileText.Text = "—";
-            StatusText.Text = error ?? "برای این زبان صدایی انتخاب نشده است.";
-            StatusText.Foreground = (Brush)Application.Current.Resources["DangerBrush"];
+            StatusText.Text = error ?? "برای این گزینه صدایی انتخاب نشده است.";
+            StatusText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "DangerBrush");
             HeaderStatus.Text = "بدون صدا";
-            HeaderStatus.Foreground = (Brush)Application.Current.Resources["DangerBrush"];
+            HeaderStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "DangerBrush");
         }
     }
 
@@ -107,6 +113,8 @@ public partial class SoundEditor : UserControl
 
         if (sender is ComboBox combo && combo.SelectedItem is ComboBoxItem item)
         {
+            if ((_profile == _host.Settings.CorrectionSound || _host.Settings.ShortcutSounds.Any(x => x.Sound == _profile)) && _profile.CustomFile is not null)
+                _host.Sounds.ClearCustom(_profile);
             _profile.DefaultSoundId = item.Tag is SoundId id ? id : null;
             _host.SaveSettings();
             _host.RefreshHome();
@@ -142,11 +150,13 @@ public partial class SoundEditor : UserControl
         _host.ShowToast($"صدای شخصی «{Path.GetFileName(dialog.FileName)}» برای {_profile.DisplayName} انتخاب شد.");
     }
 
-    private void OnPlayClick(object sender, RoutedEventArgs e)
+    private void OnPlayClick(object sender, RoutedEventArgs e) => Preview();
+
+    internal void Preview()
     {
         if (_host.Sounds.ResolveProfile(_profile) is null)
         {
-            _host.ShowToast("برای این زبان صدایی در دسترس نیست.", true);
+            _host.ShowToast("برای این گزینه صدایی در دسترس نیست.", true);
             return;
         }
 

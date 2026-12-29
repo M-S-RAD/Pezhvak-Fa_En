@@ -57,6 +57,86 @@ bool HasNonSilentSamples(byte[] data, int offset, int length)
 
 try
 {
+    const uint usLayout = 0x04090409, faLayout = 0x04290429;
+    uint[] pair = [usLayout, faLayout];
+    Correction? Fix(string text, bool selection = false, uint active = usLayout) =>
+        LayoutCorrection.Plan(text, selection, active, pair);
+    Check(Fix("sghl , nv,n")?.Text == "سلام و درود", "correction: exact Persian example");
+    Check(Fix("متن درست: sghl , nv,n  ") is { Text: "سلام و درود  ", Length: 13 }, "correction: preserve prefix and whitespace");
+    Check(Fix("Hello world sghl , nv,n")?.Text == "سلام و درود", "correction: same-script boundary");
+    Check(Fix("سلام اثممخ صخقمی", false, faLayout)?.Text == "hello world", "correction: reverse");
+    Check(Fix("sghl", false, faLayout)?.Text == "سلام", "correction: switched layout after typo");
+    Check(Fix("sghl. nv,n")?.Text == "درود", "correction: limit to last sentence");
+    Check(Fix("Hello world") is null && Fix("سلام و درود", false, faLayout) is null, "correction: leave good text alone");
+    Check(Fix("https://example.org/sghl") is null && Fix("name@sghl.com") is null, "correction: protect links");
+    Check(Fix("sghl!", true)?.Text == "سلام!" && Fix("sghl 123", true)?.Text == "سلام 123", "correction: explicit range");
+    Check(LayoutCorrection.Plan("sghl", true, usLayout, [usLayout,faLayout,0x04070407],faLayout)?.Text == "سلام", "correction: explicit third-layout picker target");
+    Check(LayoutCorrection.Plan("sghl", false, usLayout, [usLayout]) is null && Fix(new string('a', 513)) is null, "correction: bounded");
+    var defaults = new AppSettings();
+    Check(defaults.CorrectionSound is { Id: "correction", DefaultSoundId: SoundId.Correct }, "correction: dedicated sound");
+    Check(defaults.CorrectionShortcut == "Ctrl+Space", "correction: shortcut default");
+    var cueLibrary = new SoundLibrary(Path.Combine(root, "cue"));
+    Check(cueLibrary.LoadDefaults(assets) && cueLibrary.ResolveProfile(defaults.CorrectionSound)?.Pcm16 is {Length: > 1000} cue
+        && HasNonSilentSamples(cue, 0, cue.Length), "correction: bundled cue decoded");
+    var prefs = new SettingsService(root, new AppLog(Path.Combine(root, "Logs")));
+    defaults.CorrectionShortcut = "Ctrl+Shift+F8";
+    defaults.CorrectionSound.DefaultSoundId = SoundId.Default3;
+    Check(cueLibrary.TryLoadCustom(defaults.CorrectionSound, Path.Combine(assets, "TestAssets", "sample.mp3"), out var copy), "correction: import MP3");
+    prefs.Save(defaults);
+    var savedPrefs = prefs.Load();
+    Check(savedPrefs.CorrectionShortcut == "Ctrl+Shift+F8" && savedPrefs.CorrectionSound.CustomFile == copy &&
+        savedPrefs.CorrectionSound.DefaultSoundId == SoundId.Default3, "correction: restore sound and shortcut");
+    cueLibrary.ClearCustom(savedPrefs.CorrectionSound);
+    Check(cueLibrary.ResolveProfile(savedPrefs.CorrectionSound) == cueLibrary.Resolve(SoundId.Default3), "correction: reset uses chosen fallback");
+    Check(Fix("This is a VPN sghl")?.Text == "سلام", "correction: keep acronyms");
+    Check(Fix("this is HTML") is null && Fix("Ctrl") is null, "correction: protect hotkey and acronyms");
+    Check(Fix("سلام sghl o,fd؟")?.Text == "سلام خوبی؟", "correction: sentence ending punctuation");
+    Check(Fix("we are ready sghl ;lhgd")?.Text == "سلام کمالی", "correction: proper name after anchor");
+    Check(Fix("اثممخ فاثقث",false,faLayout)?.Text == "hello there", "correction: reverse phrase");
+    Check(Fix("test: sghl , nv,n!")?.Text == "سلام و درود!", "correction: sentence terminator");
+    Check(Fix("abc\nsghl")?.Text == "سلام", "correction: do not cross newline");
+    Check(Fix("sghl 123")?.Text == "سلام 123", "correction: preserve trailing digits");
+    Check(Fix("sghl.txt")?.Text == "سلام.txt", "rename: preserve extension");
+    Check(Fix("sghl , nv,n.pdf", true)?.Text == "سلام و درود.pdf", "rename: selection including extension");
+    Check(Fix("report_sghl")?.Text == "سلام", "rename: preserve stem before underscore");
+    Check(Fix("https://host/sghl.txt") is null, "rename: do not modify a URL");
+    Check(typeof(AppSettings).GetProperty("ShortcutSounds") is not null, "shortcut audio: settings list");
+    var builtIns = new AppSettings().ShortcutSounds;
+    Check(builtIns.Count == 2 && builtIns.All(s => !s.Enabled) && builtIns[0].Shortcut == "Ctrl+C" && builtIns[1].Shortcut == "Ctrl+V" && builtIns[0].Sound.DefaultSoundId != builtIns[1].Sound.DefaultSoundId, "shortcut: copy paste distinct defaults, off");
+    Check(cueLibrary.DefaultSoundIds.Count >= 13 && cueLibrary.DefaultSoundIds.Skip(5).All(s => cueLibrary.Resolve(s)?.DurationSeconds is >= 0.5 and <= 1.1), "shortcut: 8 new PCM cues");
+    var matcher = new ShortcutMatcher();
+    matcher.Add(67, 2, builtIns[0].Id);
+    Check(matcher.Match(67, 2, true, false) == builtIns[0].Id && matcher.Match(67, 2, true, false) == null,
+        "shortcut: one cue per press, no repeats");
+    matcher.Match(67, 0, false, false);
+    Check(matcher.Match(67, 2, true, true) == null && matcher.Match(67, 6, true, false) == null &&
+        matcher.Match(67, 0, true, false) == null && matcher.Match(67, 2, true, false) == builtIns[0].Id,
+        "shortcut: exact modifiers, ignore injected, rearm after up");
+    var customPrefs = new AppSettings(); customPrefs.Normalize();
+    var copyCue = customPrefs.ShortcutSounds[0]; copyCue.Enabled = true;
+    Check(cueLibrary.TryLoadCustom(copyCue.Sound, Path.Combine(assets, "TestAssets", "sample.mp3"), out var userFile), "shortcut: import");
+    prefs.Save(customPrefs); var reopened = prefs.Load();
+    Check(reopened.ShortcutSounds[0].Enabled && reopened.ShortcutSounds[0].Sound.CustomFile == userFile &&
+        reopened.ShortcutSounds[0].Id == copyCue.Id, "shortcut: custom sound and id survive restart");
+    reopened.ShortcutSounds.Clear(); prefs.Save(reopened);
+    Check(prefs.Load().ShortcutSounds.Count == 0, "shortcut: deletion survives restart");
+    File.WriteAllText(prefs.SettingsPath, "{\"CorrectionShortcut\":\"Ctrl+Alt+Space\"}");
+    Check(prefs.Load().CorrectionShortcut == "Ctrl+Space", "shortcut: upgrade old default");
+    reopened.CorrectionShortcut = "Ctrl+Alt+Space"; prefs.Save(reopened);
+    Check(prefs.Load().CorrectionShortcut == "Ctrl+Alt+Space", "shortcut: keep manual binding after upgrade");
+    var independentCues = new AppSettings { AudioEnabled = false, TypingDetectionEnabled = false };
+    independentCues.ShortcutSounds[0].Enabled = true;
+    Check(independentCues.BackgroundAudioEnabled, "shortcut: works without language or typing detector");
+
+    Check(typeof(AppSettings).GetProperty("Theme")?.GetValue(new AppSettings())?.ToString()=="Auto", "theme: default system");
+    var visual = new AppSettings();
+    visual.Theme = visual.NextTheme();
+    Check(visual.Theme == "Light", "theme: Auto to Light");
+    visual.Theme = visual.NextTheme(); prefs.Save(visual);
+    Check(prefs.Load().Theme == "Dark" && prefs.Load().NextTheme() == "Auto", "theme: dark persistence and cycle");
+    visual.Theme = "broken"; visual.Normalize();
+    Check(visual.Theme == "Auto", "theme: recover invalid preference");
+    if (args.Contains("--correction")) return failed;
     // 1) Settings round-trip, new typing setting and duplicate/path sanitising.
     string settingsRoot = Path.Combine(root, "settings");
     var first = new SettingsService(settingsRoot, new AppLog(Path.Combine(settingsRoot, "Logs")));
@@ -137,8 +217,21 @@ try
     string emptyRoot = Path.Combine(root, "empty");
     var emptyService = new SettingsService(emptyRoot, new AppLog(Path.Combine(emptyRoot, "Logs")));
     var empty = emptyService.Load();
-    Check(empty.AudioEnabled && !empty.StartOnLogin && empty.PersianLayouts.Count == 0,
+    Check(empty.AudioEnabled && empty.PersianLayouts.Count == 0,
         "settings: missing file gives defaults");
+
+    Check(empty.StartOnLogin && empty.StartInTray && empty.CloseWindowToTray,
+        "settings: fresh install defaults to all three behavior switches on");
+    Check(empty.ShortcutSounds.Count == 2 && empty.ShortcutSounds.All(x => !x.Enabled),
+        "settings: fresh install keeps copy and paste cues off");
+    empty.StartOnLogin = empty.StartInTray = empty.CloseWindowToTray = false;
+    empty.ShortcutSounds[0].Enabled = true;
+    emptyService.Save(empty);
+    var savedSwitches = emptyService.Load();
+    Check(!savedSwitches.StartOnLogin && !savedSwitches.StartInTray && !savedSwitches.CloseWindowToTray &&
+          savedSwitches.ShortcutSounds[0].Enabled && !savedSwitches.ShortcutSounds[1].Enabled,
+        "settings: existing opt-outs and cue opt-in survive restart");
+    Check(!oldSettings.StartOnLogin, "settings: legacy missing login flag does not opt in");
 
     // 4) Path traversal is rejected for custom sound names.
     var hostile = new AppSettings { PersianCustomFile = @"C:\Windows\System32\evil.wav", EnglishCustomFile = "..\\..\\evil.wav" };
@@ -252,7 +345,8 @@ try
     var windowB = new IntPtr(0x2000);
     var windowC = new IntPtr(0x3000);
     var snapshot = new KeyboardLayoutSnapshot(windowA, 11, en, true);
-    using (var layout = new KeyboardLayoutService(() => snapshot, enableTimer: false))
+    long focusMs = 0;
+    using (var layout = new KeyboardLayoutService(() => snapshot, enableTimer: false, nowMs: () => focusMs))
     {
         var events = new List<(uint Hkl, long Version)>();
         layout.Changed += (_, e) => events.Add((e.Hkl, e.Version));
@@ -272,6 +366,7 @@ try
         layout.Poll();
         Check(events.Count == 1 && layout.Version == 1,
             "layout: foreground window change does not play");
+        focusMs += 500; // real change after activation settles
         snapshot = new KeyboardLayoutSnapshot(windowB, 22, fa, true);
         layout.Poll();
         layout.Poll();
@@ -293,6 +388,25 @@ try
         layout.Poll();
         Check(events.Count == 2 && layout.Version == 2,
             "layout: returning from no foreground is silent");
+    }
+
+    snapshot = new KeyboardLayoutSnapshot(windowA, 11, fa, true);
+    using (var restored = new KeyboardLayoutService(() => snapshot, enableTimer: false, nowMs: () => focusMs))
+    {
+        restored.Start();
+        snapshot = new KeyboardLayoutSnapshot(windowB, 22, en, true);
+        restored.Poll();
+        focusMs += 180;
+        snapshot = snapshot with { Hkl = fa };
+        restored.Poll(); restored.Poll();
+        Check(restored.Version == 0 && restored.CommittedHkl == fa,
+            "regression: late HKL restore after taskbar activation is not a language change");
+        focusMs += 300;
+        restored.Poll();
+        Check(restored.Version == 0, "regression: no deferred sound at grace expiry");
+        snapshot = snapshot with { Hkl = en };
+        restored.Poll(); restored.Poll(); restored.Poll();
+        Check(restored.Version == 1, "regression: real switch still plays once after restore");
     }
 
     // 7) Typing timing rules, independent per-language cooldowns and 10s session pause.
@@ -322,14 +436,91 @@ try
     Check(cooldown.OnKey(Ts(22.001), "fa").Kind == TypingDecisionKind.Play,
         "typing: Persian cooldown is independent");
 
-    // A language-change sound is not a typing playback. It must not call
-    // NotifyPlayed, so it cannot extend the 10s typing cooldown.
+    // Only successful playback updates the relevant profile. A failed or
+    // unmapped language-change request must not suppress the next session.
     var separated = new TypingTrigger(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
     Check(separated.OnKey(0, "fa").Kind == TypingDecisionKind.Play,
         "typing: first key plays before a language change");
-    // Language sound at 2s (deliberately no NotifyPlayed), then typing at 11s.
+    separated.NotifyPlayed("en", Ts(2));
     Check(separated.OnKey(Ts(11), "fa").Kind == TypingDecisionKind.Play,
-        "typing: language playback does not suppress typing after the typing session");
+        "typing: English layout playback does not suppress Persian after a pause");
+
+    var afterIdle = new TypingTrigger(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+    afterIdle.OnKey(0, "fa");
+    afterIdle.NotifyPlayed("fa", 0);
+    Check(afterIdle.OnKey(Ts(240), "fa").Kind == TypingDecisionKind.Play,
+        "regression: first key after four minutes without switching");
+    afterIdle.NotifyPlayed("fa", Ts(240));
+    Check(afterIdle.OnKey(Ts(250), "fa").Kind == TypingDecisionKind.Play,
+        "regression: exactly ten seconds is sufficient");
+
+    // Exercise the real producer/consumer with a virtual clock and no OS hook.
+    long ticks = 0;
+    int cues = 0;
+    var cueFa = new LanguageProfile { Id = "fa", DefaultSoundId = SoundId.Persian };
+    var cueEn = new LanguageProfile { Id = "en", DefaultSoundId = SoundId.English };
+    snapshot = new KeyboardLayoutSnapshot(windowA, 11, fa, true);
+    using (var worker = new TypingDetectionService(() => snapshot, () => Interlocked.Read(ref ticks),
+        h => h == fa ? cueFa : cueEn, _ => { Interlocked.Increment(ref cues); return true; }))
+    {
+        worker.SetEnabled(true);
+        worker.SignalTyping();
+        Check(WaitFor(() => Volatile.Read(ref cues) == 1, 1000), "regression: worker delivers first key");
+        Interlocked.Exchange(ref ticks, Ts(240));
+        worker.SignalTyping();
+        Check(WaitFor(() => Volatile.Read(ref cues) == 2, 1000), "regression: worker wakes after virtual four-minute pause");
+        worker.SetEnabled(false);
+    }
+
+    int sameLanguage = 0;
+    using (var gated = new TypingDetectionService(() => snapshot, () => ticks, _ => cueFa,
+        _ => { Interlocked.Increment(ref sameLanguage); return true; }))
+    {
+        gated.SetEnabled(true);
+        ticks = Ts(240);
+        gated.BeginLanguageTransition(1);
+        gated.EndLanguageTransition(1, cueFa.Id);
+        ticks = Ts(245);
+        gated.SignalTyping();
+        Check(!WaitFor(() => Volatile.Read(ref sameLanguage) > 0, 250),
+            "regression: recent successful layout sound blocks same-language typing");
+        ticks = Ts(480);
+        gated.SignalTyping();
+        Check(WaitFor(() => Volatile.Read(ref sameLanguage) == 1, 1000),
+            "regression: next session after idle does not need a layout change");
+    }
+
+    int attempts = 0;
+    using (var retry = new TypingDetectionService(() => snapshot, () => Interlocked.Read(ref ticks),
+        _ => cueFa, _ => Interlocked.Increment(ref attempts) > 1))
+    {
+        retry.SetEnabled(true);
+        retry.SignalTyping();
+        Check(WaitFor(() => Volatile.Read(ref attempts) == 1, 1000), "regression: failed start was attempted");
+        Interlocked.Add(ref ticks, Ts(0.2));
+        retry.SignalTyping();
+        Check(WaitFor(() => Volatile.Read(ref attempts) == 2, 1000),
+            "regression: failed start does not mute the rest of the session");
+    }
+
+    int staleStarts = 0, resolutions = 0;
+    using (var stale = new TypingDetectionService(() => snapshot, () => Interlocked.Read(ref ticks),
+        _ => {
+            if (Interlocked.Increment(ref resolutions) == 1)
+                snapshot = new KeyboardLayoutSnapshot(windowB, 22, fa, true);
+            return cueFa;
+        }, _ => { Interlocked.Increment(ref staleStarts); return true; }))
+    {
+        stale.SetEnabled(true);
+        stale.SignalTyping();
+        Check(WaitFor(() => Volatile.Read(ref resolutions) == 1, 1000) &&
+            !WaitFor(() => Volatile.Read(ref staleStarts) > 0, 150),
+            "regression: focus changed during resolution, no delayed typing playback");
+        Interlocked.Add(ref ticks, Ts(0.2));
+        stale.SignalTyping();
+        Check(WaitFor(() => Volatile.Read(ref staleStarts) == 1, 1000),
+            "regression: dropping stale key does not consume next real session");
+    }
 
     // 7b) Per-language profiles, custom file persistence, and profile layout resolution.
     var profile = new LanguageProfile
@@ -432,6 +623,26 @@ try
     {
         Console.WriteLine("SKIP  MP3 Media Foundation decode (requires Windows)");
     }
+
+    foreach (int modifier in new[] { 0xA2, 0xA4, 0x5B })
+    {
+        var held = new TypingKeyFilter();
+        held.OnKey(modifier, true, 0, out _);
+        held.OnKey(modifier, true, 0, out _);
+        held.OnKey(modifier, false, 0, out _);
+        Check(held.OnKey(0x41, true, 0, out bool accepted) && accepted,
+            $"regression: first letter after auto-repeat and one release {modifier}");
+    }
+
+    var resync = new TypingKeyFilter();
+    resync.OnKey(0xA4, true, 0, out _); // key-up lost during lock or secure desktop
+    Check(resync.OnKey(0x41, true, 0, out bool resumed, shortcutHeld: false) && resumed,
+        "regression: missed Alt-up cannot keep first key muted");
+    resync.Reset();
+    Check(!resync.OnKey(0x31, true, 0, out _, shortcutHeld: true),
+        "regression: held Win on activation suppresses Win+number even without down");
+    Check(!resync.OnKey(0x41, true, 0x10, out _),
+        "regression: injected taskbar automation is not physical typing");
 
     // 7c) Typing key filter: writing keys yes; Backspace/modifiers/Space/Enter/navigation no.
     Check(TypingDetectionService.IsTypingKey(0x41), "typing: uppercase A is a typing key");
@@ -697,6 +908,21 @@ try
         Check(logs.Any(l => l.Contains("شروع شد")), "audio: playback starts are logged");
         Check(logs.Any(l => l.Contains("پخش Persian")), "audio: Persian playback was requested from memory");
         Check(logs.Any(l => l.Contains("پخش English")), "audio: English playback was requested from memory");
+        if (args.Contains("--idle-240"))
+        {
+            var idleClock = Stopwatch.StartNew();
+            using var live = new TypingDetectionService(() => new KeyboardLayoutSnapshot(windowA, 11, fa, true),
+                () => idleClock.Elapsed.Ticks, _ => cueFa, p => engine.PlayProfile(p, "idle-test"));
+            live.SetEnabled(true);
+            int CountDone() => logs.Count(l => l.Contains("idle-test") && l.Contains("کامل شد"));
+            live.SignalTyping();
+            Check(WaitFor(() => CountDone() == 1, 8000), "idle: baseline source reached EOF");
+            var idleStarted = idleClock.Elapsed;
+            Thread.Sleep(TimeSpan.FromSeconds(240));
+            live.SignalTyping();
+            Check(WaitFor(() => CountDone() == 2, 8000),
+                $"idle: first cue after 240 seconds completed; elapsed {(idleClock.Elapsed - idleStarted).TotalSeconds:F1}s");
+        }
         engine.Stop();
         engine.SetEnabled(false);
         engine.PlayPreview(SoundId.English);

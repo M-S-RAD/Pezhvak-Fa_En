@@ -64,9 +64,9 @@ public static class LayoutCatalog
         if (!OperatingSystem.IsWindows())
             return $"Layout 0x{hkl:X8}";
 
-        string english = GetInfo(lcid, 0x1002);
+        string english = GetInfo(lcid, 0x72);
         if (!string.IsNullOrWhiteSpace(english))
-            return $"English ({english})";
+            return english;
 
         string slang = GetInfo(lcid, 0x03);
         return string.IsNullOrWhiteSpace(slang) ? $"Layout 0x{hkl:X8}" : slang;
